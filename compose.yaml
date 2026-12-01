@@ -1,0 +1,24 @@
+# Local Codapi server for running the notes' code examples offline.
+# Start with `npm run debug` (or `docker compose up --build`).
+services:
+  # Builds the sandbox image that Codapi starts for each run, then exits.
+  sandbox-gcc:
+    image: codapi/gcc
+    build: ./codapi/images/gcc
+    entrypoint: ["true"]
+
+  codapi:
+    build: ./codapi
+    ports:
+      - "127.0.0.1:1313:1313"
+    environment:
+      # Codapi writes each run's code here and mounts it into the sandbox.
+      # The Docker daemon resolves that mount on the host, so the directory
+      # must have the same absolute path inside this container and on the host.
+      TMPDIR: ${PWD}/.codapi-tmp
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${PWD}/.codapi-tmp:${PWD}/.codapi-tmp
+    depends_on:
+      sandbox-gcc:
+        condition: service_completed_successfully

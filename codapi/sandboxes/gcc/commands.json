@@ -1,0 +1,12 @@
+{
+    "run": {
+        "engine": "docker",
+        "entry": "main.c",
+        "steps": [
+            {
+                "box": "gcc",
+                "command": ["sh", "-c", "gcc -std=c17 -Wall -o /tmp/main main.c -lm && /tmp/main"]
+            }
+        ]
+    }
+}

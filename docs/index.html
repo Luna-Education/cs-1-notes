@@ -97,6 +97,18 @@
       src="https://unpkg.com/@antonz/codapi@0.20.0/dist/snippet.js"
     ></script>
     <codapi-settings url="https://codapi.lunaghs.dev/v1"></codapi-settings>
+    <script>
+      // When the site is served locally, run code on the local Codapi server
+      // (`npm run debug`). Add ?codapi=remote to the URL to use the hosted one.
+      (function () {
+        var local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+        if (local && !/[?&]codapi=remote\b/.test(location.search)) {
+          document
+            .querySelector("codapi-settings")
+            .setAttribute("url", "http://localhost:1313/v1");
+        }
+      })();
+    </script>
     <script src="assets/js/editor.js"></script>
   </body>
 </html>

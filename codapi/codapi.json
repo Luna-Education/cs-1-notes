@@ -1,0 +1,22 @@
+{
+    "pool_size": 4,
+    "verbose": true,
+    "box": {
+        "runtime": "runc",
+        "cpu": 1,
+        "memory": 256,
+        "network": "none",
+        "writable": false,
+        "volume": "%s:/sandbox:ro",
+        "tmpfs": ["/tmp:rw,exec,size=64m"],
+        "cap_drop": ["all"],
+        "ulimit": ["nofile=96"],
+        "nproc": 64
+    },
+    "step": {
+        "user": "sandbox",
+        "action": "run",
+        "timeout": 10,
+        "noutput": 4096
+    }
+}

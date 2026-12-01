@@ -5,7 +5,10 @@
   "description": "Notes for an introductory computer science course, with runnable C and C++ examples.",
   "license": "ISC",
   "scripts": {
-    "docs": "docsify serve ./docs"
+    "docs": "docsify serve ./docs",
+    "codapi": "docker compose up --build --wait",
+    "codapi:stop": "docker compose down",
+    "debug": "npm run codapi && npm run docs"
   },
   "devDependencies": {
     "docsify-cli": "^5.0.0"

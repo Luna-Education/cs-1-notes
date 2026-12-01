@@ -41,6 +41,8 @@ int main() {
   - [For Loops](loops/for-loops.md)
   - [Do While Loops](loops/do-while.md)
 - [Pointers](memory/pointers.md)
+- [Struct](struct/struct.md)
+- [Arrays](memory/arrays.md)
 
 ## Using the code editor
 
