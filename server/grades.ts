@@ -130,7 +130,9 @@ async function sendBatches(database: Database): Promise<void> {
       const where = sql`user_id = ${row.user_id} and activity_link_id = ${row.activity_link_id}`;
       try {
         const score = await computeScore(database, row.user_id, row.page, row.kind);
-        await sendScore(lti, row.line_item_url, row.lti_subject, score);
+        const max = await sendScore(lti, row.line_item_url, row.lti_subject, score);
+        const points = Math.round(score * max * 100) / 100;
+        console.log(`Sent ${row.user_name || 'a student'}’s score for "${row.link_title || row.page}" to Canvas: ${points} / ${max}`);
         await database.execute(sql`
           update score_syncs set
             sent_version = greatest(sent_version, ${row.pending_version}),

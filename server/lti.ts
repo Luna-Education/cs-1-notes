@@ -126,11 +126,18 @@ function claim<T>(payload: JWTPayload, name: string): T | undefined {
   return payload[CLAIM + name] as T | undefined;
 }
 
-// Instructors, TAs and admins all count as teaching the course. Canvas marks
-// Student View's "Test Student" with a TestUser role.
+// The person's role in this course. Course membership roles come first: an
+// account admin enrolled as a student is a student here, even though Canvas
+// also sends their account-level Administrator role. Canvas marks Student
+// View's "Test Student" with a TestUser role (alongside Learner).
+const MEMBERSHIP = 'http://purl.imsglobal.org/vocab/lis/v2/membership#';
 function courseRole(roles: string[]): LaunchClaims['role'] {
-  if (roles.some((r) => /#(Instructor|TeachingAssistant|ContentDeveloper|Administrator)$/.test(r))) return 'instructor';
-  if (roles.some((r) => /#TestUser$/.test(r))) return 'test_student';
+  const member = (names: string[]) => roles.some((r) => names.some((n) => r === MEMBERSHIP + n));
+  if (member(['Instructor', 'TeachingAssistant', 'ContentDeveloper', 'Administrator'])) return 'instructor';
+  if (roles.some((r) => r.endsWith('#TestUser'))) return 'test_student';
+  if (member(['Learner'])) return 'learner';
+  // No course enrollment, e.g. an account admin opening the course.
+  if (roles.some((r) => r.endsWith('#Administrator'))) return 'instructor';
   return 'learner';
 }
 

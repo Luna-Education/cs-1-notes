@@ -6,6 +6,7 @@
 //   GET  /api/me?page=<page>            who's signed in, and what they've finished on a page
 //   *    /lti/login, POST /lti/launch   Canvas sign-in (see lti.ts)
 //   GET  /lti/jwks.json, /lti/config.json   the tool's public key and Canvas configuration
+//   GET  /instructor/grades             what was saved and sent to Canvas (instructors only)
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -19,6 +20,7 @@ import { activityProgress, enrollments } from './db/schema.ts';
 import { HttpError, readForm, readJson, sendErrorPage, sendJson } from './http.ts';
 import { ltiLaunch, ltiLogin, toolConfiguration, toolJwks } from './lti.ts';
 import { markForAttempt, startScoreSender } from './grades.ts';
+import { gradesStatus } from './instructor.ts';
 import { recordAttempt } from './progress.ts';
 import { getSession } from './session.ts';
 
@@ -139,14 +141,16 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith('/api/')) await handleApi(req, res, url);
     else if (url.pathname.startsWith('/lti/')) await handleLti(req, res, url);
+    else if (url.pathname === '/instructor/grades' && req.method === 'GET') await gradesStatus(db, req, res);
     else await serveStatic(res, url);
   } catch (err) {
     const status = err instanceof HttpError ? err.status : 500;
     if (status >= 500) console.error(err);
     const message = err instanceof HttpError ? err.message : 'Something went wrong on the server.';
     if (res.headersSent) res.end();
-    // People see /lti/ errors in the Canvas frame, so they get a page.
+    // People see these errors in a browser (or the Canvas frame), so they get a page.
     else if (url.pathname.startsWith('/lti/')) sendErrorPage(res, status, 'Couldn’t open the notes', message);
+    else if (url.pathname.startsWith('/instructor/')) sendErrorPage(res, status, 'Grades status', message);
     else sendJson(res, status, { error: message });
   }
 });
