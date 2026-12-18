@@ -6,6 +6,7 @@
 // answer, so answers never reach the browser. Set window.$docsify.activities
 // = { api: "https://..." } to use a server on another origin.
 (function () {
+  // Read out by screen readers; there's no visible question-type header.
   const LABELS = {
     'multiple-choice': 'Multiple choice',
     'fill-in-the-blank': 'Fill in the blank',
@@ -96,8 +97,10 @@
       feedback: h('div', { class: 'activity__feedback', role: 'status', 'aria-live': 'polite' }),
     };
     const challenge = data.kind === 'challenge';
-    ui.root = h('section', { class: 'activity activity--' + data.type + (challenge ? ' is-challenge' : '') }, [
-      h('div', { class: 'activity__label', text: LABELS[data.type] + (challenge ? ' · Challenge' : '') }),
+    ui.root = h('section', {
+      class: 'activity activity--' + data.type + (challenge ? ' is-challenge' : ''),
+      'aria-label': LABELS[data.type] + (challenge ? ' (challenge)' : ''),
+    }, [
       challenge ? h('p', { class: 'activity__challenge-note', text: 'Only your first answer counts toward your grade.' }) : [],
       prompt,
       ui.body,
@@ -547,7 +550,74 @@
       : user.role === 'test_student'
         ? signedIn + 'Progress is saved, but Canvas doesn’t accept grades for the Test Student, so no score is sent. Use a real student account to test grading.'
         : signedIn + 'Your progress on this page is saved.';
-    return h('div', { class: 'activity-status' + (me && me.user ? ' is-signed-in' : ''), role: 'note', text });
+    const note = h('div', { class: 'activity-status' + (user ? ' is-signed-in' : ''), role: 'note', text });
+    if (user) note.append(' ', h('a', { href: '#/account', text: 'See all your progress.' }));
+    return note;
+  }
+
+  // ---------- Account page (docs/account.md) ----------
+
+  function progressRow(label, done, total, detail) {
+    return h('div', { class: 'account__row' }, [
+      h('span', { class: 'account__row-label', text: label }),
+      h('progress', { value: done, max: total, 'aria-label': label + ': ' + done + ' of ' + total }),
+      h('span', { class: 'account__row-count', text: done + ' / ' + total + (detail ? ' · ' + detail : '') }),
+    ]);
+  }
+
+  async function mountAccount(el) {
+    el.replaceChildren(h('p', { class: 'activity__loading', text: 'Loading your progress…' }));
+    let data;
+    try {
+      data = await request('/progress');
+    } catch (err) {
+      el.replaceChildren(h('div', { class: 'activity activity--error', text: 'Couldn’t load your progress. ' + err.message }));
+      return;
+    }
+    if (!data.user) {
+      el.replaceChildren(
+        h('p', { text: 'You’re not signed in. Open the notes from your Canvas course, then come back here to see your progress.' }),
+      );
+      return;
+    }
+
+    const user = data.user;
+    const intro = [h('p', { text: 'Signed in' + (user.name ? ' as ' + user.name : '') + ' through Canvas.' })];
+    if (user.role === 'test_student') {
+      intro.push(h('p', { class: 'activity__hint', text: 'This is Canvas’s Test Student: progress is saved here, but no grades are sent to Canvas.' }));
+    }
+    if (user.role === 'instructor') {
+      intro.push(h('p', {}, [h('a', { href: '/instructor/grades', target: '_blank', text: 'Open the grades status page' }), ' to see every student’s progress and what was sent to Canvas.']));
+    }
+
+    // Totals across every page.
+    const sum = (pick) => data.pages.reduce((n, p) => n + pick(p), 0);
+    const totals = h('section', { class: 'account__card account__totals' }, [
+      h('h2', { text: 'Overall' }),
+      progressRow('Participation', sum((p) => p.participation.done), sum((p) => p.participation.total)),
+      progressRow('Challenges', sum((p) => p.challenge.done), sum((p) => p.challenge.total), 'correct on the first try'),
+    ]);
+
+    const pages = data.pages.map((p) => {
+      const rows = [];
+      if (p.participation.total) rows.push(progressRow('Participation', p.participation.done, p.participation.total));
+      if (p.challenge.total) {
+        const left = p.challenge.total - p.challenge.attempted;
+        rows.push(progressRow('Challenges', p.challenge.done, p.challenge.total, left ? left + ' not tried yet' : 'all tried'));
+      }
+      const complete = p.participation.done === p.participation.total && p.challenge.attempted === p.challenge.total;
+      return h('section', { class: 'account__card' + (complete ? ' is-complete' : '') }, [
+        h('h3', {}, h('a', { href: '#/' + p.page, text: p.title })),
+        ...rows,
+      ]);
+    });
+
+    el.replaceChildren(
+      ...intro,
+      totals,
+      h('h2', { text: 'By page' }),
+      pages.length ? h('div', { class: 'account__pages' }, pages) : h('p', { text: 'No pages have activities yet.' }),
+    );
   }
 
   async function mountPage(page) {
@@ -564,6 +634,7 @@
     hook.doneEach(function () {
       // "/memory/pointers" -> "memory/pointers", the prefix of its activity ids
       mountPage(vm.route.path.replace(/^\/+|\.md$/g, ''));
+      document.querySelectorAll('.markdown-section [data-account]').forEach(mountAccount);
     });
   });
 })();

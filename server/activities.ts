@@ -6,7 +6,7 @@
 //
 // Answers never leave the server: publicView() is what the browser gets, and
 // check() grades a response against the full definition.
-import { readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parse } from 'yaml';
@@ -84,6 +84,15 @@ async function loadFile(file: string): Promise<Map<string, Activity> | null> {
   }
   files.set(filePath, { mtimeMs: info.mtimeMs, activities });
   return activities;
+}
+
+// Every page that has activities, e.g. "memory/pointers".
+export async function activityPages(): Promise<string[]> {
+  const files = await readdir(ACTIVITIES_DIR, { recursive: true }).catch(() => []);
+  return files
+    .filter((f) => f.endsWith('.yaml'))
+    .map((f) => f.slice(0, -'.yaml'.length).split(path.sep).join('/'))
+    .sort();
 }
 
 // Every activity on a page, with its full id, e.g. for working out a score.

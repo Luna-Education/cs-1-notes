@@ -1,6 +1,7 @@
 <!-- docs/_sidebar.md -->
 
 - [Home](/)
+- [Account](./account.md)
 - Fundamentals of C
   - [Basics](./foundation/basics.md)
   - [Console I/O](./input-output/console-io.md)

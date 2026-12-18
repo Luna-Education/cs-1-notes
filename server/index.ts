@@ -4,6 +4,7 @@
 //   GET  /api/activity?id=<page>/<id>   the question, without its answer
 //   POST /api/check  { id, response }   grades a response (and saves it when signed in)
 //   GET  /api/me?page=<page>            who's signed in, and what they've finished on a page
+//   GET  /api/progress                  the signed-in student's progress on every page
 //   *    /lti/login, POST /lti/launch   Canvas sign-in (see lti.ts)
 //   GET  /lti/jwks.json, /lti/config.json   the tool's public key and Canvas configuration
 //   GET  /instructor/grades             what was saved and sent to Canvas (instructors only)
@@ -21,7 +22,7 @@ import { HttpError, readForm, readJson, sendErrorPage, sendJson } from './http.t
 import { ltiLaunch, ltiLogin, toolConfiguration, toolJwks } from './lti.ts';
 import { markForAttempt, startScoreSender } from './grades.ts';
 import { gradesStatus } from './instructor.ts';
-import { recordAttempt } from './progress.ts';
+import { progressReport, recordAttempt } from './progress.ts';
 import { getSession } from './session.ts';
 
 const DOCS_DIR = fileURLToPath(new URL('../docs/', import.meta.url));
@@ -80,9 +81,26 @@ async function me(req: http.IncomingMessage, res: http.ServerResponse, url: URL)
   sendJson(res, 200, { user: { name: session.name, role: enrollment?.role ?? null }, completed });
 }
 
+// The account page: who's signed in, and their progress on every page.
+async function progress(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const session = await getSession(db, req);
+  if (!session || !db) return sendJson(res, 200, { user: null, pages: [] });
+  const [enrollment] = session.courseId
+    ? await db
+        .select({ role: enrollments.role })
+        .from(enrollments)
+        .where(and(eq(enrollments.userId, session.userId), eq(enrollments.courseId, session.courseId)))
+    : [];
+  sendJson(res, 200, {
+    user: { name: session.name, role: enrollment?.role ?? null },
+    pages: await progressReport(db, session.userId),
+  });
+}
+
 async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
   if (req.method === 'GET' && url.pathname === '/api/health') return health(res);
   if (req.method === 'GET' && url.pathname === '/api/me') return me(req, res, url);
+  if (req.method === 'GET' && url.pathname === '/api/progress') return progress(req, res);
   if (req.method === 'GET' && url.pathname === '/api/activity') {
     const activity = await getActivity(url.searchParams.get('id'));
     return sendJson(res, 200, activity.publicView());
