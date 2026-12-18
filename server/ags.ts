@@ -9,6 +9,16 @@ import { SignJWT } from 'jose';
 import type { LtiConfig } from './config.ts';
 import { toolKey } from './tool-key.ts';
 
+// A failed request to Canvas. `permanent` means Canvas refused it in a way
+// that retrying won't change, such as a user who isn't a student there.
+export class GradeServiceError extends Error {
+  permanent: boolean;
+  constructor(message: string, status: number) {
+    super(message);
+    this.permanent = status >= 400 && status < 500 && ![401, 408, 429].includes(status);
+  }
+}
+
 const SCOPES = [
   'https://purl.imsglobal.org/spec/lti-ags/scope/score',
   'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly',
@@ -64,7 +74,9 @@ async function gradeServiceFetch(lti: LtiConfig, url: string, init: RequestInit)
       token = null;
       continue;
     }
-    if (!res.ok) throw new Error(`Canvas returned HTTP ${res.status} for ${url}: ${(await res.text()).slice(0, 300)}`);
+    if (!res.ok) {
+      throw new GradeServiceError(`Canvas returned HTTP ${res.status} for ${url}: ${(await res.text()).slice(0, 300)}`, res.status);
+    }
     return res;
   }
 }

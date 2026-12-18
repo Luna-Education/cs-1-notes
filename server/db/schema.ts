@@ -48,7 +48,8 @@ export const courses = pgTable(
 );
 
 // Who is in which course, and whether they teach it. Updated on each launch
-// from the roles Canvas sends.
+// from the roles Canvas sends. test_student is Canvas's Student View "Test
+// Student": its progress is saved, but Canvas won't take scores for it.
 export const enrollments = pgTable(
   'enrollments',
   {
@@ -58,7 +59,7 @@ export const enrollments = pgTable(
     courseId: integer()
       .notNull()
       .references(() => courses.id, { onDelete: 'cascade' }),
-    role: text({ enum: ['learner', 'instructor'] }).notNull(),
+    role: text({ enum: ['learner', 'instructor', 'test_student'] }).notNull(),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.courseId] })],

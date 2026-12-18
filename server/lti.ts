@@ -114,7 +114,7 @@ interface LaunchClaims {
   sub: string;
   name: string | null;
   email: string | null;
-  role: 'learner' | 'instructor';
+  role: 'learner' | 'instructor' | 'test_student';
   context: { id: string; title: string | null } | null;
   resourceLink: { id: string; title: string | null } | null;
   page: string | null;
@@ -126,9 +126,12 @@ function claim<T>(payload: JWTPayload, name: string): T | undefined {
   return payload[CLAIM + name] as T | undefined;
 }
 
-// Instructors, TAs and admins all count as teaching the course.
-function isInstructor(roles: string[]): boolean {
-  return roles.some((r) => /#(Instructor|TeachingAssistant|ContentDeveloper|Administrator)$/.test(r));
+// Instructors, TAs and admins all count as teaching the course. Canvas marks
+// Student View's "Test Student" with a TestUser role.
+function courseRole(roles: string[]): LaunchClaims['role'] {
+  if (roles.some((r) => /#(Instructor|TeachingAssistant|ContentDeveloper|Administrator)$/.test(r))) return 'instructor';
+  if (roles.some((r) => /#TestUser$/.test(r))) return 'test_student';
+  return 'learner';
 }
 
 function readClaims(lti: LtiConfig, payload: JWTPayload): LaunchClaims {
@@ -160,7 +163,7 @@ function readClaims(lti: LtiConfig, payload: JWTPayload): LaunchClaims {
     sub: payload.sub,
     name: (payload.name as string) || null,
     email: (payload.email as string) || null,
-    role: isInstructor(claim<string[]>(payload, 'roles') || []) ? 'instructor' : 'learner',
+    role: courseRole(claim<string[]>(payload, 'roles') || []),
     context: context?.id ? { id: context.id, title: context.title || null } : null,
     resourceLink: link?.id ? { id: link.id, title: link.title || null } : null,
     page,
@@ -226,8 +229,8 @@ export async function ltiLaunch(dbOrNull: Database | null, req: http.IncomingMes
   const ids = await saveLaunch(db, lti, claims);
   await startSession(db, res, ids);
   // Send this assignment's scores: the student's own, or everyone's when an
-  // instructor opens it.
-  if (ids.activityLinkId) {
+  // instructor opens it. Canvas refuses scores for the Test Student.
+  if (ids.activityLinkId && claims.role !== 'test_student') {
     await markForLink(db, ids.activityLinkId, claims.role === 'instructor' ? undefined : ids.userId);
   }
   redirect(res, `/#/${claims.page || ''}`, 303);

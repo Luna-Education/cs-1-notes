@@ -15,7 +15,7 @@ import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { getActivity } from './activities.ts';
 import { LTI, PORT, PUBLIC_URL } from './config.ts';
 import { db, migrateDatabase, closeDatabase } from './db/index.ts';
-import { activityProgress } from './db/schema.ts';
+import { activityProgress, enrollments } from './db/schema.ts';
 import { HttpError, readForm, readJson, sendErrorPage, sendJson } from './http.ts';
 import { ltiLaunch, ltiLogin, toolConfiguration, toolJwks } from './lti.ts';
 import { markForAttempt, startScoreSender } from './grades.ts';
@@ -54,6 +54,12 @@ async function health(res: http.ServerResponse): Promise<void> {
 async function me(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
   const session = await getSession(db, req);
   if (!session || !db) return sendJson(res, 200, { user: null, completed: [] });
+  const [enrollment] = session.courseId
+    ? await db
+        .select({ role: enrollments.role })
+        .from(enrollments)
+        .where(and(eq(enrollments.userId, session.userId), eq(enrollments.courseId, session.courseId)))
+    : [];
   const page = url.searchParams.get('page') || '';
   let completed: string[] = [];
   if (PAGE_PATTERN.test(page)) {
@@ -69,7 +75,7 @@ async function me(req: http.IncomingMessage, res: http.ServerResponse, url: URL)
       );
     completed = rows.map((r) => r.activityId);
   }
-  sendJson(res, 200, { user: { name: session.name }, completed });
+  sendJson(res, 200, { user: { name: session.name, role: enrollment?.role ?? null }, completed });
 }
 
 async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {

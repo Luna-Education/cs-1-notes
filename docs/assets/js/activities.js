@@ -540,9 +540,13 @@
 
   // A note above the first activity saying whether answers are being saved.
   function statusNote(me) {
-    const text = me && me.user
-      ? 'Signed in' + (me.user.name ? ' as ' + me.user.name : '') + ' through Canvas. Your progress on this page is saved.'
-      : 'You’re not signed in, so your answers won’t be saved. To get credit, open this page from your Canvas course.';
+    const user = me && me.user;
+    const signedIn = user ? 'Signed in' + (user.name ? ' as ' + user.name : '') + ' through Canvas. ' : '';
+    const text = !user
+      ? 'You’re not signed in, so your answers won’t be saved. To get credit, open this page from your Canvas course.'
+      : user.role === 'test_student'
+        ? signedIn + 'Progress is saved, but Canvas doesn’t accept grades for the Test Student, so no score is sent. Use a real student account to test grading.'
+        : signedIn + 'Your progress on this page is saved.';
     return h('div', { class: 'activity-status' + (me && me.user ? ' is-signed-in' : ''), role: 'note', text });
   }
 

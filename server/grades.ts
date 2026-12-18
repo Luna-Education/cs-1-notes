@@ -10,7 +10,7 @@
 // retrying with backoff if Canvas is unreachable.
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { pageActivities, type Kind } from './activities.ts';
-import { sendScore } from './ags.ts';
+import { GradeServiceError, sendScore } from './ags.ts';
 import { LTI } from './config.ts';
 import { db, type Database } from './db/index.ts';
 import { activityProgress } from './db/schema.ts';
@@ -81,6 +81,8 @@ interface PendingRow extends Record<string, unknown> {
   pending_version: number;
   failures: number;
   lti_subject: string;
+  user_name: string | null;
+  link_title: string | null;
   page: string;
   kind: Kind;
   line_item_url: string;
@@ -113,7 +115,7 @@ async function sendBatches(database: Database): Promise<void> {
   for (;;) {
     const rows = (await database.execute(sql`
       select s.user_id, s.activity_link_id, s.pending_version, s.failures,
-             u.lti_subject, l.page, l.kind, l.line_item_url
+             u.lti_subject, u.name as user_name, l.title as link_title, l.page, l.kind, l.line_item_url
       from score_syncs s
       join users u on u.id = s.user_id
       join activity_links l on l.id = s.activity_link_id
@@ -139,11 +141,18 @@ async function sendBatches(database: Database): Promise<void> {
         const failures = row.failures + 1;
         const delay = Math.min(RETRY_SECONDS * 2 ** (failures - 1), 3600);
         const message = (err as Error).message;
-        if (failures === 1) console.error(`Couldn’t send a score to Canvas (will retry): ${message}`);
+        // A refusal waits for the next change (an attempt, or an instructor
+        // opening the assignment resets retry_at); anything else backs off.
+        const permanent = err instanceof GradeServiceError && err.permanent;
+        if (failures === 1) {
+          const who = `${row.user_name || 'a student'}’s score for "${row.link_title || row.page}"`;
+          const next = permanent ? 'Canvas refused it; not retrying until it changes' : 'will retry';
+          console.error(`Couldn’t send ${who} to Canvas (${next}): ${message}`);
+        }
         await database.execute(sql`
           update score_syncs set
             failures = ${failures},
-            retry_at = now() + make_interval(secs => ${delay}),
+            retry_at = ${permanent ? sql`'infinity'::timestamptz` : sql`now() + make_interval(secs => ${delay})`},
             last_error = ${message}
           where ${where} and pending_version = ${row.pending_version}`);
       }
