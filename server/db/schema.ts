@@ -83,6 +83,31 @@ export const activityLinks = pgTable(
   (t) => [uniqueIndex().on(t.courseId, t.ltiResourceLinkId)],
 );
 
+// A login started by Canvas (the LTI "OIDC login"), waiting for its launch.
+// Each row is used once: the launch deletes it, so a launch can't be replayed.
+export const ltiStates = pgTable('lti_states', {
+  state: text().primaryKey(),
+  nonce: text().notNull(),
+  createdAt: createdAt(),
+});
+
+// A signed-in browser. `id` is a SHA-256 hash of the cookie's token, so a
+// database leak doesn't leak working sessions.
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text().primaryKey(),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    courseId: integer().references(() => courses.id, { onDelete: 'cascade' }),
+    activityLinkId: integer().references(() => activityLinks.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index().on(t.expiresAt)],
+);
+
 // Every submission, kept for review. `activityId` is the full id from the
 // page, e.g. "memory/pointers/mc-declaration".
 export const attempts = pgTable(

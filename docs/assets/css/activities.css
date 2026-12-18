@@ -12,6 +12,22 @@
   --activity-incorrect: #f85149;
 }
 
+/* ---------- Sign-in note (above a page's first activity) ---------- */
+
+.markdown-section .activity-status {
+  margin: 1em 0;
+  padding: 0.6em 1em;
+  border: 1px solid var(--code-border);
+  border-left: 4px solid var(--codapi-muted);
+  border-radius: 6px;
+  color: var(--codapi-muted);
+  font-size: 0.9em;
+}
+
+.markdown-section .activity-status.is-signed-in {
+  border-left-color: var(--activity-correct);
+}
+
 /* ---------- Frame ---------- */
 
 .markdown-section .activity {

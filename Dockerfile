@@ -8,6 +8,14 @@
 #               checked but not saved). Migrations run on start.
 #   CODAPI_URL  Codapi server for checking code (default: codapi.lunaghs.dev)
 #   PORT        default 3000
+#   PUBLIC_URL  the address students use, e.g. https://cs1.lunaghs.dev
+#
+# Canvas sign-in (LTI 1.3); off unless CANVAS_URL and LTI_CLIENT_ID are set:
+#   CANVAS_URL          e.g. https://canvas.lunaghs.dev
+#   LTI_CLIENT_ID       the Canvas developer key's client id
+#   LTI_ISSUER          default https://canvas.instructure.com (Canvas's lti_iss)
+#   LTI_DEPLOYMENT_IDS  optional comma-separated list to accept
+#   LTI_PRIVATE_KEY     the tool's key, from `npm run lti:keygen`
 FROM node:25-alpine
 
 ENV NODE_ENV=production PORT=3000

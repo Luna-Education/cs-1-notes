@@ -513,7 +513,7 @@
     code: codeExercise,
   };
 
-  async function mount(el) {
+  async function mount(el, completed) {
     if (el.dataset.mounted) return;
     el.dataset.mounted = 'true';
     const id = el.dataset.activity;
@@ -524,6 +524,7 @@
       if (!render) throw new Error('Unknown activity type "' + data.type + '"');
       const ui = frame(data);
       render(id, data, ui);
+      if (completed.includes(id)) ui.root.classList.add('is-complete');
       el.replaceChildren(ui.root);
     } catch (err) {
       el.replaceChildren(
@@ -535,10 +536,28 @@
     }
   }
 
+  // A note above the first activity saying whether answers are being saved.
+  function statusNote(me) {
+    const text = me && me.user
+      ? 'Signed in' + (me.user.name ? ' as ' + me.user.name : '') + ' through Canvas. Your progress on this page is saved.'
+      : 'You’re not signed in, so your answers won’t be saved. To get credit, open this page from your Canvas course.';
+    return h('div', { class: 'activity-status' + (me && me.user ? ' is-signed-in' : ''), role: 'note', text });
+  }
+
+  async function mountPage(page) {
+    const mounts = [...document.querySelectorAll('.markdown-section [data-activity]')];
+    if (!mounts.length) return;
+    // Who's signed in, and what they've already finished on this page.
+    const me = await request('/me?page=' + encodeURIComponent(page)).catch(() => null);
+    mounts[0].before(statusNote(me));
+    mounts.forEach((el) => mount(el, (me && me.completed) || []));
+  }
+
   window.$docsify = window.$docsify || {};
-  window.$docsify.plugins = (window.$docsify.plugins || []).concat(function (hook) {
+  window.$docsify.plugins = (window.$docsify.plugins || []).concat(function (hook, vm) {
     hook.doneEach(function () {
-      document.querySelectorAll('.markdown-section [data-activity]').forEach(mount);
+      // "/memory/pointers" -> "memory/pointers", the prefix of its activity ids
+      mountPage(vm.route.path.replace(/^\/+|\.md$/g, ''));
     });
   });
 })();

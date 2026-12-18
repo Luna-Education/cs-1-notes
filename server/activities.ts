@@ -11,18 +11,12 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { runCode } from './codapi.ts';
+import { HttpError } from './http.ts';
 
 const ACTIVITIES_DIR = fileURLToPath(new URL('../activities/', import.meta.url));
 const ID_PATTERN = /^[a-z0-9_-]+(\/[a-z0-9_-]+)+$/i;
 const SANDBOXES: Record<string, string> = { c: 'gcc', cpp: 'cpp' };
 
-export class ActivityError extends Error {
-  status: number;
-  constructor(message: string, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
 
 export interface CheckResult {
   correct: boolean;
@@ -73,7 +67,7 @@ async function loadFile(file: string): Promise<Map<string, Activity> | null> {
     try {
       activities.set(id, prepare(def));
     } catch (err) {
-      throw new ActivityError(`${file}.yaml, activity "${id}": ${(err as Error).message}`, 500);
+      throw new HttpError(`${file}.yaml, activity "${id}": ${(err as Error).message}`, 500);
     }
   }
   files.set(filePath, { mtimeMs: info.mtimeMs, activities });
@@ -82,12 +76,12 @@ async function loadFile(file: string): Promise<Map<string, Activity> | null> {
 
 export async function getActivity(fullId: unknown): Promise<Activity> {
   if (typeof fullId !== 'string' || !ID_PATTERN.test(fullId)) {
-    throw new ActivityError('Invalid activity id');
+    throw new HttpError('Invalid activity id');
   }
   const slash = fullId.lastIndexOf('/');
   const activities = await loadFile(fullId.slice(0, slash));
   const activity = activities?.get(fullId.slice(slash + 1));
-  if (!activity) throw new ActivityError(`No activity "${fullId}"`, 404);
+  if (!activity) throw new HttpError(`No activity "${fullId}"`, 404);
   return activity;
 }
 
@@ -156,8 +150,8 @@ function multipleChoice(def: MultipleChoiceDef): Activity {
       const selected = [...new Set(Array.isArray(raw) ? raw : [])].filter(
         (i): i is number => Number.isInteger(i) && i >= 0 && i < choices.length,
       );
-      if (!selected.length) throw new ActivityError('Select an answer first');
-      if (!multiple && selected.length > 1) throw new ActivityError('Select only one answer');
+      if (!selected.length) throw new HttpError('Select an answer first');
+      if (!multiple && selected.length > 1) throw new HttpError('Select only one answer');
       const isCorrect = selected.length === correct.length && selected.every((i) => correct.includes(i));
       const feedback = selected
         .filter((i) => choices[i].feedback && !choices[i].correct)
@@ -286,7 +280,7 @@ function parsons(def: ParsonsDef): Activity {
     check(response) {
       const raw = asResponse(response).order;
       const order = Array.isArray(raw) ? raw.map(String) : [];
-      if (!order.length) throw new ActivityError('Move some blocks into your solution first');
+      if (!order.length) throw new HttpError('Move some blocks into your solution first');
       const isCorrect = order.length === solution.length && order.every((b, i) => b === solution[i]);
       if (isCorrect) return { correct: true, explanation: def.explain };
 
@@ -420,7 +414,7 @@ function codeExercise(def: CodeDef): Activity {
         regions.length !== regionCount ||
         regions.some((r) => typeof r !== 'string' || r.length > MAX_REGION)
       ) {
-        throw new ActivityError('Invalid code submission');
+        throw new HttpError('Invalid code submission');
       }
       const student = (regions as string[]).map((r) => r.replace(/\n+$/, ''));
       let next = 0;
