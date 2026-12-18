@@ -1,0 +1,449 @@
+/* Interactive activities (activities.js). Colors come from custom.css, so
+   light and dark mode both work. */
+
+:root {
+  --activity-correct: #1a7f37;
+  --activity-incorrect: #cf222e;
+  --activity-accent: var(--theme-color, #0b85ff);
+}
+
+:root[data-theme="dark"] {
+  --activity-correct: #3fb950;
+  --activity-incorrect: #f85149;
+}
+
+/* ---------- Frame ---------- */
+
+.markdown-section .activity {
+  margin: 1.5em 0;
+  padding: 1em 1.25em 1.25em;
+  border: 1px solid var(--code-border);
+  border-radius: 8px;
+  background: var(--codapi-bg);
+}
+
+.markdown-section .activity.is-complete {
+  border-color: var(--activity-correct);
+}
+
+.activity__label {
+  margin-bottom: 0.5em;
+  color: var(--codapi-muted);
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.activity.is-complete .activity__label::after {
+  content: " · Done ✓";
+  color: var(--activity-correct);
+}
+
+.activity__prompt > :first-child,
+.activity__feedback > :first-child,
+.activity__explanation > :first-child {
+  margin-top: 0;
+}
+
+.activity__prompt > :last-child,
+.activity__feedback > :last-child,
+.activity__explanation > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-section .activity__hint {
+  margin: 0.5em 0;
+  color: var(--codapi-muted);
+  font-size: 0.85em;
+}
+
+.activity__loading {
+  color: var(--codapi-muted);
+  font-style: italic;
+}
+
+.markdown-section .activity--error {
+  border-color: var(--activity-incorrect);
+}
+
+/* ---------- Buttons ---------- */
+
+.activity__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 1em;
+}
+
+/* .markdown-section prefix beats docsify's button styles */
+.markdown-section .activity__actions button {
+  padding: 0.4em 1.1em;
+  border: 1px solid var(--activity-accent);
+  border-radius: 6px;
+  background: var(--activity-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.markdown-section .activity__actions button.is-secondary {
+  background: transparent;
+  color: var(--activity-accent);
+}
+
+.markdown-section .activity__actions button:hover {
+  filter: brightness(1.1);
+}
+
+.markdown-section .activity__actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ---------- Feedback ---------- */
+
+.activity__feedback:empty {
+  display: none;
+}
+
+.activity__feedback {
+  margin-top: 1em;
+  padding: 0.75em 1em;
+  border-left: 4px solid var(--codapi-muted);
+  border-radius: 4px;
+  background: var(--color-bg, transparent);
+}
+
+.activity__feedback.is-correct {
+  border-left-color: var(--activity-correct);
+}
+
+.activity__feedback.is-correct > p:first-child strong {
+  color: var(--activity-correct);
+}
+
+.activity__feedback.is-incorrect,
+.activity__feedback.is-error {
+  border-left-color: var(--activity-incorrect);
+}
+
+.activity__feedback.is-incorrect > p:first-child strong {
+  color: var(--activity-incorrect);
+}
+
+.activity__explanation {
+  margin-top: 0.5em;
+}
+
+/* ---------- Multiple choice ---------- */
+
+.activity__choices {
+  display: grid;
+  gap: 0.4em;
+}
+
+.activity__choice {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  padding: 0.5em 0.75em;
+  border: 1px solid var(--code-border);
+  border-radius: 6px;
+  background: var(--color-bg, transparent);
+  cursor: pointer;
+}
+
+.activity__choice:hover {
+  border-color: var(--activity-accent);
+}
+
+.activity__choice:has(input:checked) {
+  border-color: var(--activity-accent);
+  box-shadow: inset 0 0 0 1px var(--activity-accent);
+}
+
+.activity__choice.is-correct {
+  border-color: var(--activity-correct);
+  box-shadow: inset 0 0 0 1px var(--activity-correct);
+}
+
+.activity__choice.is-incorrect {
+  border-color: var(--activity-incorrect);
+  box-shadow: inset 0 0 0 1px var(--activity-incorrect);
+}
+
+.activity__choice input {
+  flex: none;
+  accent-color: var(--activity-accent);
+}
+
+/* ---------- Fill in the blank ---------- */
+
+.markdown-section .activity__code {
+  border: 1px solid var(--code-border);
+}
+
+.markdown-section .activity__code > code {
+  line-height: 2;
+}
+
+.activity__blank {
+  margin: 0 0.15em;
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--code-border);
+  border-bottom: 2px solid var(--activity-accent);
+  border-radius: 4px;
+  background: var(--color-bg, #fff);
+  color: inherit;
+  font-family: var(--font-family-mono);
+  font-size: inherit;
+}
+
+.activity__blank:focus {
+  outline: 2px solid var(--activity-accent);
+  outline-offset: 1px;
+}
+
+.activity__blank.is-correct {
+  border-color: var(--activity-correct);
+}
+
+.activity__blank.is-incorrect {
+  border-color: var(--activity-incorrect);
+}
+
+.activity__text {
+  line-height: 2.2;
+}
+
+/* ---------- Parsons problems ---------- */
+
+.parsons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1em;
+}
+
+@media (max-width: 720px) {
+  .parsons {
+    grid-template-columns: 1fr;
+  }
+}
+
+.parsons__heading {
+  margin-bottom: 0.35em;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.markdown-section ul.parsons__list {
+  min-height: 4.5em;
+  height: calc(100% - 1.8em);
+  margin: 0;
+  padding: 0.4em;
+  border: 1px dashed var(--code-border);
+  border-radius: 6px;
+  background: var(--color-bg, transparent);
+  list-style: none;
+}
+
+.markdown-section ul.parsons__target.is-correct {
+  border: 1px solid var(--activity-correct);
+}
+
+.parsons__target:not(:has(.parsons__block, .parsons__placeholder))::before {
+  content: "Drag blocks here";
+  display: block;
+  padding: 1em;
+  color: var(--codapi-muted);
+  font-size: 0.9em;
+  text-align: center;
+}
+
+.markdown-section .parsons__block {
+  margin: 0.3em 0;
+  padding: 0.45em 0.75em;
+  border: 1px solid var(--code-border);
+  border-radius: 6px;
+  background: var(--codeblock-bg, var(--codapi-bg));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  list-style: none;
+}
+
+.parsons__block:hover {
+  border-color: var(--activity-accent);
+}
+
+.parsons__block:focus-visible {
+  outline: 2px solid var(--activity-accent);
+  outline-offset: 1px;
+}
+
+.markdown-section .parsons__block code {
+  display: block;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  background: transparent;
+  color: var(--codeblock-color, inherit);
+  font-size: 0.9em;
+  white-space: pre;
+}
+
+.parsons__block.is-dragging {
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+  cursor: grabbing;
+  pointer-events: none;
+}
+
+.parsons__block.is-misplaced {
+  border-color: var(--activity-incorrect);
+  box-shadow: inset 4px 0 0 var(--activity-incorrect);
+}
+
+.parsons__placeholder {
+  margin: 0.3em 0;
+  border: 2px dashed var(--activity-accent);
+  border-radius: 6px;
+  list-style: none;
+}
+
+/* ---------- Coding exercises ---------- */
+
+.code-exercise {
+  overflow: hidden;
+  border: 1px solid var(--code-border);
+  border-radius: 6px;
+  background: var(--codeblock-bg, var(--codapi-bg));
+  font-family: var(--font-family-mono);
+  font-size: 0.9em;
+  line-height: 1.6;
+}
+
+.code-exercise__part {
+  display: flex;
+}
+
+.code-exercise__part:first-child {
+  padding-top: 0.75em;
+}
+
+.code-exercise__part:last-child {
+  padding-bottom: 0.75em;
+}
+
+.code-exercise__part.is-editable {
+  background: color-mix(in srgb, var(--activity-accent) 10%, transparent);
+}
+
+.code-exercise__part.is-editable:focus-within {
+  background: color-mix(in srgb, var(--activity-accent) 16%, transparent);
+}
+
+/* activities.js sets the width so every part's gutter lines up */
+.code-exercise__gutter {
+  flex: none;
+  box-sizing: content-box;
+  padding: 0 0.75em;
+  border-right: 1px solid var(--code-border);
+  color: var(--codeblock-comment, var(--codapi-muted));
+  text-align: right;
+  user-select: none;
+}
+
+.code-exercise__part.is-editable .code-exercise__gutter {
+  border-right: 3px solid var(--activity-accent);
+}
+
+.code-exercise__gutter > span {
+  display: block;
+}
+
+/* Undo docsify's and custom.css's code block styles inside the editor */
+.markdown-section .code-exercise pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  line-height: inherit;
+}
+
+.markdown-section .code-exercise pre::after {
+  content: none;
+}
+
+/* !important: docsify styles pre[data-lang] > code (the editable parts) with
+   padding and font sizes meant for full code blocks, which would push these
+   lines out of step with the gutter. */
+.markdown-section .code-exercise pre > code {
+  display: block;
+  min-height: 1.6em;
+  margin: 0 !important;
+  padding: 0 1em !important;
+  background: transparent;
+  color: var(--codeblock-color, inherit);
+  font: inherit !important;
+  line-height: inherit !important;
+  white-space: pre;
+  outline: none;
+}
+
+.code-exercise__part.is-editable pre > code {
+  cursor: text;
+}
+
+/* Program output: plain text in a box, not docsify's inline-code chips */
+.markdown-section .activity__output {
+  margin: 0.25em 0 0.75em;
+  padding: 0.6em 1em;
+  overflow-x: auto;
+  border: 1px solid var(--code-border);
+  border-radius: 6px;
+  background: var(--codeblock-bg, var(--codapi-bg));
+}
+
+.markdown-section .activity__output > code {
+  display: block;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--codeblock-color, inherit);
+  font-size: 0.85em;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.code-exercise__tests {
+  margin: 0.5em 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.markdown-section .code-exercise__tests > li {
+  margin: 0.25em 0;
+  list-style: none;
+}
+
+.code-exercise__tests > li.is-passed {
+  color: var(--activity-correct);
+}
+
+.code-exercise__tests > li.is-failed {
+  color: var(--activity-incorrect);
+}
+
+.code-exercise__tests > li > * {
+  color: var(--codapi-text);
+}

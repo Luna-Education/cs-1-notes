@@ -1,0 +1,13 @@
+# Keep secrets, local tooling and the dev-only Codapi setup out of the image.
+.env
+.env.*
+.git
+.gitignore
+.DS_Store
+node_modules
+codapi
+.codapi-tmp
+compose.yaml
+drizzle.config.ts
+tsconfig.json
+README.md
