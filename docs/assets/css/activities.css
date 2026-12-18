@@ -51,6 +51,13 @@
   text-transform: uppercase;
 }
 
+.markdown-section .activity__challenge-note {
+  margin: 0 0 0.5em;
+  color: var(--activity-incorrect);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
 .activity.is-complete .activity__label::after {
   content: " · Done ✓";
   color: var(--activity-correct);

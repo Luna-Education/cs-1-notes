@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -81,6 +82,31 @@ export const activityLinks = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex().on(t.courseId, t.ltiResourceLinkId)],
+);
+
+// A student's score on one Canvas assignment, and whether Canvas has it.
+// Each change bumps pendingVersion; the sender (grades.ts) records the version
+// it sent in sentVersion, so a change that arrives mid-send is sent again.
+// A failed send waits until retryAt, backing off, so the gradebook catches up
+// after a Canvas outage without hammering it.
+export const scoreSyncs = pgTable(
+  'score_syncs',
+  {
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    activityLinkId: integer()
+      .notNull()
+      .references(() => activityLinks.id, { onDelete: 'cascade' }),
+    pendingVersion: integer().notNull().default(1),
+    sentVersion: integer().notNull().default(0),
+    sentScore: doublePrecision(), // fraction 0..1 that Canvas last accepted
+    sentAt: timestamp({ withTimezone: true }),
+    failures: integer().notNull().default(0),
+    retryAt: timestamp({ withTimezone: true }),
+    lastError: text(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.activityLinkId] })],
 );
 
 // A login started by Canvas (the LTI "OIDC login"), waiting for its launch.

@@ -95,8 +95,10 @@
       actions: h('div', { class: 'activity__actions' }),
       feedback: h('div', { class: 'activity__feedback', role: 'status', 'aria-live': 'polite' }),
     };
-    ui.root = h('section', { class: 'activity activity--' + data.type }, [
-      h('div', { class: 'activity__label', text: LABELS[data.type] }),
+    const challenge = data.kind === 'challenge';
+    ui.root = h('section', { class: 'activity activity--' + data.type + (challenge ? ' is-challenge' : '') }, [
+      h('div', { class: 'activity__label', text: LABELS[data.type] + (challenge ? ' · Challenge' : '') }),
+      challenge ? h('p', { class: 'activity__challenge-note', text: 'Only your first answer counts toward your grade.' }) : [],
       prompt,
       ui.body,
       ui.actions,

@@ -24,9 +24,20 @@ export interface CheckResult {
   [detail: string]: unknown;
 }
 
-export interface Activity {
+// Participation activities count once they're answered correctly, with any
+// number of tries. Challenge activities count only if the first answer is
+// correct. Set with `kind: challenge` in the YAML.
+export const KINDS = ['participation', 'challenge'] as const;
+export type Kind = (typeof KINDS)[number];
+
+// What each activity type builds from its YAML.
+interface Checker {
   publicView(): object;
   check(response: unknown): CheckResult | Promise<CheckResult>;
+}
+
+export interface Activity extends Checker {
+  kind: Kind;
 }
 
 // What the browser sent. Every field is untrusted, so each checker reads the
@@ -40,6 +51,7 @@ function asResponse(value: unknown): Response {
 // Shared fields of every activity in the YAML.
 interface BaseDef {
   type: string;
+  kind?: string;
   prompt?: string;
   explain?: string;
 }
@@ -74,6 +86,13 @@ async function loadFile(file: string): Promise<Map<string, Activity> | null> {
   return activities;
 }
 
+// Every activity on a page, with its full id, e.g. for working out a score.
+export async function pageActivities(page: string): Promise<{ id: string; kind: Kind }[]> {
+  const activities = await loadFile(page);
+  if (!activities) return [];
+  return [...activities].map(([id, activity]) => ({ id: `${page}/${id}`, kind: activity.kind }));
+}
+
 export async function getActivity(fullId: unknown): Promise<Activity> {
   if (typeof fullId !== 'string' || !ID_PATTERN.test(fullId)) {
     throw new HttpError('Invalid activity id');
@@ -91,7 +110,14 @@ function prepare(def: unknown): Activity {
   if (!Object.hasOwn(TYPES, type)) {
     throw new Error(`unknown type "${type}" (use ${Object.keys(TYPES).join(', ')})`);
   }
-  return TYPES[type as keyof typeof TYPES](def as never);
+  const kind = (def as BaseDef).kind ?? 'participation';
+  if (!(KINDS as readonly string[]).includes(kind)) throw new Error(`kind must be ${KINDS.join(' or ')}`);
+  const checker = TYPES[type as keyof typeof TYPES](def as never);
+  return {
+    kind: kind as Kind,
+    publicView: () => ({ ...checker.publicView(), kind }),
+    check: (response) => checker.check(response),
+  };
 }
 
 // ---------- Helpers ----------
@@ -131,7 +157,7 @@ interface MultipleChoiceDef extends BaseDef {
   multiple?: boolean;
 }
 
-function multipleChoice(def: MultipleChoiceDef): Activity {
+function multipleChoice(def: MultipleChoiceDef): Checker {
   const choices: Choice[] = (def.choices || []).map((c) => (typeof c === 'string' ? { text: c } : c));
   const correct = choices.flatMap((c, i) => (c.correct ? [i] : []));
   if (choices.length < 2) throw new Error('needs at least two choices');
@@ -187,7 +213,7 @@ function normalize(answer: unknown, caseSensitive: boolean): string {
   return caseSensitive ? s : s.toLowerCase();
 }
 
-function fillInTheBlank(def: FillInTheBlankDef): Activity {
+function fillInTheBlank(def: FillInTheBlankDef): Checker {
   const source = def.code ?? def.text;
   if (typeof source !== 'string') throw new Error('needs `code` or `text`');
   if (def.code !== undefined) sandboxFor(def.lang);
@@ -264,7 +290,7 @@ function longestIncreasing(seq: number[]): Set<number> {
   return keep;
 }
 
-function parsons(def: ParsonsDef): Activity {
+function parsons(def: ParsonsDef): Checker {
   const solution = toBlocks(def.solution);
   const distractors = toBlocks(def.distractors);
   if (solution.length < 2) throw new Error('solution needs at least two blocks');
@@ -383,7 +409,7 @@ function normalizeOutput(text: unknown): string {
     .replace(/\n+$/, '');
 }
 
-function codeExercise(def: CodeDef): Activity {
+function codeExercise(def: CodeDef): Checker {
   const sandbox = sandboxFor(def.lang);
   const parts = parseTemplate(def.code || '');
   const regionCount = parts.filter((p) => p.editable).length;

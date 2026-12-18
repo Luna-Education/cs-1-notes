@@ -18,6 +18,7 @@ import { db, migrateDatabase, closeDatabase } from './db/index.ts';
 import { activityProgress } from './db/schema.ts';
 import { HttpError, readForm, readJson, sendErrorPage, sendJson } from './http.ts';
 import { ltiLaunch, ltiLogin, toolConfiguration, toolJwks } from './lti.ts';
+import { markForAttempt, startScoreSender } from './grades.ts';
 import { recordAttempt } from './progress.ts';
 import { getSession } from './session.ts';
 
@@ -83,7 +84,10 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const activity = await getActivity(id);
     const result = await activity.check(response);
     const session = await getSession(db, req);
-    if (session && db) await recordAttempt(db, session.userId, id as string, response, result.correct);
+    if (session && db) {
+      await recordAttempt(db, session.userId, id as string, response, result.correct);
+      await markForAttempt(db, session.userId, id as string);
+    }
     return sendJson(res, 200, { ...result, saved: Boolean(session) });
   }
   sendJson(res, 404, { error: 'Not found' });
@@ -146,6 +150,7 @@ server.listen(PORT, () => {
   console.log(`Notes and activity API on http://localhost:${PORT} (public URL ${PUBLIC_URL})`);
   if (!db) console.log('No DB_URL set: answers are checked but not saved.');
   if (!LTI) console.log('No CANVAS_URL / LTI_CLIENT_ID set: Canvas sign-in is off.');
+  startScoreSender();
 });
 
 // Finish open requests and close the database pool on Ctrl+C or a redeploy.

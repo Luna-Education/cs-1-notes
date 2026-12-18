@@ -12,20 +12,22 @@
 // Each Canvas assignment points at /lti/launch?page=<page>&kind=<kind>, so
 // one assignment covers one page's activities of one kind. Canvas passes that
 // URL along as the token's target_link_uri.
-import { createPrivateKey, createPublicKey, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type http from 'node:http';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
-import { calculateJwkThumbprint, createRemoteJWKSet, decodeJwt, jwtVerify, type JWK, type JWTPayload } from 'jose';
+import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWK, type JWTPayload } from 'jose';
+import { KINDS, type Kind } from './activities.ts';
 import { LTI, PUBLIC_URL, type LtiConfig } from './config.ts';
 import type { Database } from './db/index.ts';
 import { activityLinks, courses, enrollments, ltiStates, users } from './db/schema.ts';
+import { markForLink } from './grades.ts';
 import { HttpError, getCookie, readForm, redirect, setCookie } from './http.ts';
 import { startSession } from './session.ts';
+import { toolKey } from './tool-key.ts';
 
 const STATE_COOKIE = 'lti_state';
 const STATE_MINUTES = 10;
 const PAGE_PATTERN = /^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/i;
-const KINDS = ['participation', 'challenge'] as const;
 
 const CLAIM = 'https://purl.imsglobal.org/spec/lti/claim/';
 const AGS_CLAIM = 'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint';
@@ -116,7 +118,7 @@ interface LaunchClaims {
   context: { id: string; title: string | null } | null;
   resourceLink: { id: string; title: string | null } | null;
   page: string | null;
-  kind: (typeof KINDS)[number];
+  kind: Kind;
   lineItemUrl: string | null;
 }
 
@@ -223,6 +225,11 @@ export async function ltiLaunch(dbOrNull: Database | null, req: http.IncomingMes
   const claims = readClaims(lti, await verifyToken(lti, idToken, saved.nonce));
   const ids = await saveLaunch(db, lti, claims);
   await startSession(db, res, ids);
+  // Send this assignment's scores: the student's own, or everyone's when an
+  // instructor opens it.
+  if (ids.activityLinkId) {
+    await markForLink(db, ids.activityLinkId, claims.role === 'instructor' ? undefined : ids.userId);
+  }
   redirect(res, `/#/${claims.page || ''}`, 303);
 }
 
@@ -281,9 +288,8 @@ async function saveLaunch(db: Database, lti: LtiConfig, claims: LaunchClaims) {
 // The tool's public key, for Canvas to check what the tool signs (sending
 // scores to the gradebook). Empty until LTI_PRIVATE_KEY is set.
 export async function toolJwks(): Promise<{ keys: JWK[] }> {
-  if (!LTI?.privateKeyPem) return { keys: [] };
-  const jwk = createPublicKey(createPrivateKey(LTI.privateKeyPem)).export({ format: 'jwk' }) as JWK;
-  return { keys: [{ ...jwk, kid: await calculateJwkThumbprint(jwk), alg: 'RS256', use: 'sig' }] };
+  const key = await toolKey();
+  return { keys: key ? [key.publicJwk] : [] };
 }
 
 // Paste-able configuration for Canvas's Developer Keys page ("Enter URL"

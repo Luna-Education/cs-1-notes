@@ -2,6 +2,9 @@
 #
 # Each top-level key is an activity id. The page embeds one with
 #   <div data-activity="test/question-types/<id>"></div>
+# Activities are participation (credit once answered correctly) unless they
+# say `kind: challenge` (credit only for a correct first answer).
+#
 # This file is never sent to the browser: the server sends the question
 # without its answer and checks every response itself.
 
@@ -24,6 +27,7 @@ mc-pointer-declaration:
 # More than one correct choice turns it into "select all that apply".
 mc-evaluates-to-ten:
   type: multiple-choice
+  kind: challenge
   prompt: |
     Given the code below, select **all** of the expressions that evaluate to `10`.
 
@@ -146,6 +150,7 @@ code-swap:
 # More than one editable region.
 code-sum-array:
   type: code
+  kind: challenge
   prompt: Finish `sum` so it returns the total of the first `n` elements, then call it on `nums` in `main`.
   lang: c
   code: |
